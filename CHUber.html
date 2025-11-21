@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chubu Eats</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f0fdf4; }
+        .sbux-green-bg { background-color: #00704A; }
+        .sbux-green-text { color: #00704A; }
+        .sbux-light-green-bg { background-color: #f0fdf4; }
+        .sbux-dark-text { color: #1f2937; }
+        .active-btn { transform: translateY(-1px); box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+        .order-card-pending { border-left: 6px solid #fbbf24; }
+        .order-card-claimed { border-left: 6px solid #00704A; }
+        .order-card-delivered { border-left: 6px solid #10b981; }
+        .order-card-cancel-requested { border-left: 6px solid #ef4444; }
+        .header-bg { background-color: #00704A; border-bottom: 5px solid #34d399; }
+        .menu-item-card { cursor: pointer; transition: all 0.2s; }
+        .menu-item-card:hover { box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1); }
+        .menu-item-card.selected { background-color: #ecfdf5; border-color: #00704A; box-shadow: 0 6px 15px rgba(0, 0, 0, 0.15); transform: scale(1.02); }
+    </style>
+</head>
+<body class="min-h-screen p-4 sm:p-8 relative">
+    
+    <!-- TELA 1: SELEÇÃO DE PERFIL -->
+    <div id="role-selection-screen" class="fixed inset-0 bg-green-900 z-50 flex flex-col items-center justify-center p-4 transition-opacity duration-300">
+        <div class="bg-white p-8 rounded-2xl shadow-2xl w-full max-w-md text-center space-y-6 border-4 border-green-500">
+            <div class="text-green-700 text-6xl mb-2 animate-bounce"><i class="fa-solid fa-mug-hot"></i></div>
+            <h1 class="text-3xl font-extrabold text-gray-800">Chubu Eats</h1>
+            <p class="text-gray-500 font-medium">利用目的を選択してください<br>(Selecione o seu perfil)</p>
+            <div class="space-y-4 pt-2">
+                <button onclick="selectRole('customer')" class="w-full py-4 px-6 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-lg shadow-lg transition transform hover:-translate-y-1 flex items-center justify-center gap-3">
+                    <i class="fa-solid fa-user"></i> 注文する (Customer)
+                </button>
+                <button onclick="selectRole('driver')" class="w-full py-4 px-6 bg-gray-800 hover:bg-gray-900 text-white rounded-xl font-bold text-lg shadow-lg transition transform hover:-translate-y-1 flex items-center justify-center gap-3">
+                    <i class="fa-solid fa-motorcycle"></i> 配達する (Driver)
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- TELA 2: AUTENTICAÇÃO -->
+    <div id="user-auth-screen" class="fixed inset-0 bg-green-900 z-40 hidden flex-col items-center justify-center p-4 transition-opacity duration-300">
+        <div class="bg-white p-8 rounded-2xl shadow-2xl w-full max-w-sm text-center space-y-6 border-4 border-emerald-500">
+            <h2 id="auth-role-title" class="text-2xl font-bold text-gray-800 mb-4">アカウント認証</h2>
+            <p id="auth-role-subtitle" class="text-gray-500 text-sm">メールアドレスとパスワードを入力してください</p>
+            
+            <p class="text-xs text-emerald-600 bg-emerald-50 p-2 rounded border border-emerald-200 mb-2">
+                <i class="fa-solid fa-university mr-1"></i> 中部大学のメールアドレスのみ登録可能です。<br>(@sti.chubu.ac.jp / @chubu.ac.jp)
+            </p>
+
+            <input type="email" id="customer-email" placeholder="メールアドレス (Email)" class="w-full p-3 border-2 border-gray-300 rounded-lg focus:border-emerald-500 transition" required>
+            <input type="password" id="customer-password" placeholder="パスワード (Password)" class="w-full p-3 border-2 border-gray-300 rounded-lg focus:border-emerald-500 transition" required>
+            
+            <button id="login-btn" onclick="handleSignIn()" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold transition shadow-md">ログイン (Login)</button>
+            <button id="signup-btn" onclick="handleSignUp()" class="w-full py-3 border border-emerald-600 text-emerald-600 rounded-lg font-bold transition hover:bg-emerald-50">新規登録 (Sign Up)</button>
+            <button onclick="resetRole()" class="w-full mt-4 text-sm text-gray-500 hover:text-gray-700 transition"><i class="fa-solid fa-chevron-left mr-1"></i> 戻る (Back)</button>
+            <p id="auth-error-message" class="text-red-600 font-bold text-sm hidden mt-3 bg-red-50 p-2 rounded border border-red-200"></p>
+        </div>
+    </div>
+
+    <!-- TELA 3: APP PRINCIPAL -->
+    <div id="app" class="max-w-4xl mx-auto bg-white rounded-xl shadow-2xl p-6 sm:p-10 hidden">
+        <header class="mb-6 text-center rounded-t-xl overflow-hidden relative">
+            <div class="header-bg py-6 px-4">
+                <button onclick="resetRole()" class="absolute top-4 right-4 text-white text-xs bg-black bg-opacity-30 hover:bg-opacity-50 px-3 py-2 rounded-lg transition flex items-center gap-2">
+                    <i class="fa-solid fa-right-from-bracket"></i> 戻る
+                </button>
+                <h1 class="text-3xl sm:text-4xl font-extrabold text-white flex items-center justify-center space-x-3 drop-shadow-lg">
+                    <i class="fa-solid fa-mug-hot text-white text-4xl"></i>
+                    <span class="text-white font-black text-4xl sm:text-5xl">Chubu Eats</span>
+                </h1>
+                <p class="text-sm text-gray-300 mt-2">Campus Chubu - Exclusive Service</p>
+            </div>
+        </header>
+
+        <!-- Status Bar -->
+        <div class="mb-6 flex flex-col sm:flex-row items-center justify-between p-3 bg-gray-50 rounded-lg shadow-inner border-t-4 border-b-4 border-green-200">
+            <div class="flex flex-col w-full">
+                <div class="flex justify-between items-center mb-1">
+                    <p class="text-sm text-gray-600">User ID: <span id="user-id" class="font-mono font-semibold sbux-dark-text">Connecting...</span></p>
+                    <span id="current-role-badge" class="bg-green-100 text-green-800 text-xs font-bold px-2.5 py-0.5 rounded border border-green-400">Role: Undefined</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <p class="text-xs text-gray-400">Database: <span id="db-source" class="font-bold text-blue-600">...</span></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Error Box -->
+        <div id="message-box" class="hidden p-4 rounded-lg mb-6 text-center text-sm font-medium" role="alert"></div>
+
+        <!-- Customer View -->
+        <div id="customer-view" class="view-content hidden">
+            <h2 class="text-2xl font-bold mb-4 sbux-green-text border-b-2 border-green-400 pb-2"><i class="fa-solid fa-cart-shopping mr-2"></i>注文を作成 (Place Order)</h2>
+            <div id="new-order-form" class="sbux-light-green-bg p-5 rounded-xl shadow-md border-2 border-green-300">
+                <label class="block text-gray-700 font-extrabold mb-3 text-lg">1. ドリンクを選択 (Select Drink)</label>
+                <div id="menu-selection" class="grid grid-cols-2 md:grid-cols-3 gap-3 mb-6"></div>
+                <label for="details-input" class="block text-gray-700 font-semibold mb-2">2. カスタマイズ (Details)</label>
+                <textarea id="details-input" rows="2" class="w-full p-3 mb-4 rounded-lg border-2 border-green-300 focus:ring-sbux-green-text" placeholder="Ex: Grande, Soy Milk"></textarea>
+                <label class="block text-gray-700 font-semibold mb-2">3. 配達先 (Location)</label>
+                <div class="w-full p-3 mb-6 rounded-lg bg-green-100 border-2 border-green-400 font-bold text-lg sbux-dark-text flex items-center">
+                    <i class="fa-solid fa-location-dot mr-2"></i> 木村研究室 (Kimura Lab)
+                </div>
+                <input type="hidden" id="location-input" value="木村研究室">
+                <button id="place-order-btn" class="w-full py-3 text-lg font-bold text-white rounded-lg sbux-green-bg hover:bg-green-700 transition shadow-md" onclick="placeOrder()">注文を確定する (Confirm Order)</button>
+                <p id="order-error" class="text-red-600 mt-2 hidden text-center font-medium"></p>
+            </div>
+            <div id="current-order-status" class="mt-8">
+                <h3 class="text-xl font-bold text-gray-700 border-b pb-1 mb-4">現在の注文状況 (Status)</h3>
+                <div id="status-card" class="p-5 bg-white border rounded-xl shadow-lg border-green-300 text-center"><p class="text-gray-500 italic">No active order.</p></div>
+            </div>
+        </div>
+
+        <!-- Driver View -->
+        <div id="driver-view" class="view-content hidden">
+            <h2 class="text-2xl font-bold mb-4 sbux-green-text border-b-2 border-green-400 pb-2"><i class="fa-solid fa-clipboard-list mr-2"></i>配達リクエスト (Requests)</h2>
+            <div class="bg-blue-50 p-4 rounded-lg mb-4 border-l-4 border-blue-500">
+                <p class="text-sm text-blue-800 font-semibold"><i class="fa-solid fa-info-circle mr-1"></i> 指示: 注文を受け取り、木村研究室へ配達してください。</p>
+            </div>
+            <div id="cancellation-requests" class="mb-8 pt-4 border-t-2 border-red-200">
+                <h3 class="text-xl font-bold text-gray-700 mb-4 text-red-600"><i class="fa-solid fa-times-circle mr-1"></i> キャンセルリクエスト (Cancel Requests)</h3>
+                <div id="cancel-request-list" class="space-y-4 min-h-[50px]"><p class="text-gray-400 italic text-center py-4">No requests.</p></div>
+            </div>
+            <h3 class="text-lg font-bold text-gray-700 mb-2">利用可能な注文 (Available)</h3>
+            <div id="pending-orders-list" class="space-y-4 mb-8 min-h-[100px]"><p class="text-gray-400 italic text-center py-8">No new orders.</p></div>
+            <div id="my-claimed-orders" class="mt-8 pt-6 border-t-2 border-gray-100">
+                <h3 class="text-xl font-bold text-gray-700 mb-4">配達中の注文 (My Deliveries) <span id="claimed-count" class="ml-2 bg-green-600 text-white px-2 py-1 rounded-full text-xs">0</span></h3>
+                <div id="claimed-orders-list" class="space-y-4"><p class="text-gray-400 italic text-center py-4">No deliveries.</p></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal -->
+    <div id="custom-modal" class="fixed inset-0 bg-gray-900 bg-opacity-75 hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-xl shadow-2xl p-6 w-full max-w-sm transform transition-all duration-300 scale-95 opacity-0" id="modal-content-container">
+            <h3 id="modal-title" class="text-xl font-bold mb-4 text-gray-800"></h3>
+            <p id="modal-body" class="mb-6 text-gray-600"></p>
+            <div class="flex justify-end space-x-3">
+                <button id="modal-cancel-btn" class="px-4 py-2 text-gray-600 rounded-lg hover:bg-gray-100 transition duration-150">Cancel</button>
+                <button id="modal-confirm-btn" class="px-4 py-2 text-white sbux-green-bg rounded-lg hover:bg-green-700 transition duration-150">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDKs -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendEmailVerification } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot, collection, query, where, updateDoc, Timestamp, getDocs, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const myFirebaseConfig = {
+            apiKey: "AIzaSyBz5bCs6fYNii8TyLUmGISZZx6jtcA8PLo",
+            authDomain: "uberapp-6134c.firebaseapp.com",
+            projectId: "uberapp-6134c",
+            storageBucket: "uberapp-6134c.firebasestorage.app",
+            messagingSenderId: "459234361722",
+            appId: "1:459234361722:web:f914ea1f7b0f37c638d6c3",
+            measurementId: "G-G5L5BYDZ48"
+        };
+
+        let db, auth, userId = null;
+        let unsubscribe = null;
+        const COLLECTION_NAME = 'chubu_starbucks_deliveries';
+        const USERS_COLLECTION_NAME = 'app_users';
+        const ALLOWED_DOMAINS = ['@sti.chubu.ac.jp', '@chubu.ac.jp', '@gmail.com']; // ADICIONEI GMAIL PARA TESTE
+
+        let firebaseConfig = myFirebaseConfig; 
+        let isUsingCustomDB = myFirebaseConfig && myFirebaseConfig.apiKey;
+
+        if (isUsingCustomDB) {
+            document.addEventListener('DOMContentLoaded', () => {
+                const dbSource = document.getElementById('db-source');
+                if (dbSource) {
+                    dbSource.textContent = "DB: uberapp-6134c";
+                    dbSource.classList.replace('text-blue-600', 'text-green-600');
+                }
+            });
+        }
+
+        try {
+            const app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+        } catch (e) {
+            console.error("Init Error:", e);
+        }
+
+        const STARBUCKS_MENU = [
+            { id: 'coffee', name: 'ドリップ コーヒー', icon: 'fa-coffee' },
+            { id: 'latte', name: 'スターバックス ラテ', icon: 'fa-mug-saucer' },
+            { id: 'frappuccino', name: 'フラペチーノ (各種)', icon: 'fa-ice-cream' },
+            { id: 'tea', name: 'ティー (各種)', icon: 'fa-leaf' },
+            { id: 'food', name: 'フード (各種)', icon: 'fa-burger' },
+        ];
+
+        // --- AUTH STATE OBSERVER (CORRIGIDO) ---
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                userId = user.uid;
+                document.getElementById('user-id').textContent = userId;
+                requestNotificationPermission();
+                
+                // Recupera o papel guardado se a página for recarregada
+                const savedRole = localStorage.getItem('chubu_eats_role');
+                
+                if (currentRole || savedRole) {
+                    // Se tivermos um papel na memória ou no código, usamos
+                    showMainApp(currentRole || savedRole);
+                    watchData();
+                } else {
+                     // Se não tivermos papel, volta para seleção (mas não faz logout)
+                     resetRoleUiOnly();
+                }
+            } else {
+                userId = null;
+                document.getElementById('user-id').textContent = 'Disconnected';
+                if (unsubscribe) { unsubscribe(); unsubscribe = null; }
+                
+                // Se estiver desconectado, ESCONDE o app imediatamente
+                document.getElementById('app').classList.add('hidden');
+                document.getElementById('user-auth-screen').classList.add('hidden');
+                document.getElementById('role-selection-screen').classList.remove('hidden');
+            }
+        });
+
+        function getCollectionRef() { return collection(db, COLLECTION_NAME); }
+        function getUsersCollectionRef() { return collection(db, USERS_COLLECTION_NAME); }
+
+        let currentRole = null;
+        let selectedMenuItemId = null;
+
+        window.selectRole = async (role) => {
+            currentRole = role;
+            localStorage.setItem('chubu_eats_role', role); // Salva a escolha
+            
+            document.getElementById('role-selection-screen').classList.add('hidden');
+            const errorBox = document.getElementById('auth-error-message');
+            errorBox.classList.add('hidden'); errorBox.textContent = '';
+            document.getElementById('customer-email').classList.remove('border-red-500', 'focus:border-red-500');
+
+            const isCustomer = role === 'customer';
+            document.getElementById('auth-role-title').textContent = isCustomer ? 'お客様アカウント登録/ログイン' : '配達員ログイン';
+            document.getElementById('auth-role-subtitle').textContent = isCustomer ? '注文用アカウント' : '配達用アカウント';
+            
+            if (isCustomer) {
+                document.getElementById('signup-btn').classList.remove('hidden');
+                document.getElementById('login-btn').classList.remove('hidden'); 
+            } else {
+                document.getElementById('signup-btn').classList.add('hidden');
+                document.getElementById('login-btn').classList.remove('hidden');
+            }
+            document.getElementById('user-auth-screen').classList.remove('hidden');
+            document.getElementById('customer-email').focus();
+        };
+
+        function showMainApp(role) {
+            currentRole = role; // Ensure global var is synced
+            document.getElementById('role-selection-screen').classList.add('hidden');
+            document.getElementById('user-auth-screen').classList.add('hidden');
+            document.getElementById('app').classList.remove('hidden');
+            
+            const roleBadge = document.getElementById('current-role-badge');
+            if (role === 'customer') {
+                roleBadge.textContent = "注文者 (Customer)";
+                roleBadge.className = "bg-emerald-100 text-emerald-800 text-xs font-bold px-2.5 py-0.5 rounded border border-emerald-400";
+                document.getElementById('customer-view').classList.remove('hidden');
+                document.getElementById('driver-view').classList.add('hidden');
+            } else {
+                roleBadge.textContent = "配達員 (Driver)";
+                roleBadge.className = "bg-gray-100 text-gray-800 text-xs font-bold px-2.5 py-0.5 rounded border border-gray-400";
+                document.getElementById('customer-view').classList.add('hidden');
+                document.getElementById('driver-view').classList.remove('hidden');
+            }
+        }
+        
+        function resetRoleUiOnly() {
+            currentRole = null;
+            localStorage.removeItem('chubu_eats_role');
+            document.getElementById('app').classList.add('hidden');
+            document.getElementById('user-auth-screen').classList.add('hidden');
+            document.getElementById('role-selection-screen').classList.remove('hidden');
+            document.getElementById('auth-error-message').classList.add('hidden');
+        }
+
+        window.resetRole = async () => {
+            if (auth.currentUser) { await signOut(auth); }
+            resetRoleUiOnly();
+        };
+
+        document.getElementById('customer-email').addEventListener('input', function() {
+            this.classList.remove('border-red-500', 'focus:border-red-500');
+            document.getElementById('auth-error-message').classList.add('hidden');
+        });
+
+        window.handleSignIn = async () => {
+            const email = document.getElementById('customer-email').value;
+            const password = document.getElementById('customer-password').value;
+            const errorBox = document.getElementById('auth-error-message');
+            errorBox.classList.add('hidden');
+
+            if (!email || !password) return;
+
+            try {
+                const userCredential = await signInWithEmailAndPassword(auth, email, password);
+                const user = userCredential.user;
+                
+                // *** ADMIN BYPASS PARA SHOTARO1 ***
+                if (user.email === 'shotaro1@gmail.com') {
+                     // Se for o Shotaro, forçamos o papel de DRIVER no banco de dados se não estiver correto
+                     const userDocRef = doc(getUsersCollectionRef(), user.uid);
+                     await setDoc(userDocRef, { role: 'driver', email: email, isAdmin: true }, { merge: true });
+                     // E permitimos o login sem verificar e-mail
+                     showMessage('Bem-vindo, Administrador Shotaro!', 'success');
+                     return; // O onAuthStateChanged trata do resto
+                }
+
+                if (!user.emailVerified) {
+                     await signOut(auth);
+                     errorBox.innerHTML = 'メールアドレスが確認されていません。(Email not verified)';
+                     errorBox.classList.remove('hidden');
+                     return;
+                }
+
+                const userDoc = await getDoc(doc(getUsersCollectionRef(), user.uid));
+                let userRole = userDoc.exists() ? userDoc.data().role : null;
+
+                if (currentRole === 'customer') {
+                    if (userRole === 'driver') {
+                        await signOut(auth);
+                        alert('Acesso negado! Esta conta é de Entregador.');
+                        resetRoleUiOnly();
+                        return;
+                    }
+                    if (!userRole) {
+                        await setDoc(doc(getUsersCollectionRef(), user.uid), { role: 'customer', email: email, createdAt: Timestamp.now() }, { merge: true });
+                    }
+                } else if (currentRole === 'driver') {
+                    if (userRole !== 'driver') {
+                        await signOut(auth);
+                        alert('Acesso negado! Esta conta não é de Entregador.');
+                        resetRoleUiOnly();
+                        return;
+                    }
+                }
+                
+                showMessage('ログイン成功！', 'success');
+            } catch (error) {
+                console.error("Login Error:", error);
+                errorBox.textContent = "Erro no login: " + error.code;
+                errorBox.classList.remove('hidden');
+            }
+        };
+
+        window.handleSignUp = async () => {
+            const email = document.getElementById('customer-email').value;
+            const password = document.getElementById('customer-password').value;
+            const errorBox = document.getElementById('auth-error-message');
+            errorBox.classList.add('hidden');
+
+            if (password.length < 6) {
+                errorBox.textContent = 'パスワードは6文字以上 (Password 6+ chars)';
+                errorBox.classList.remove('hidden');
+                return;
+            }
+
+            const isValidDomain = ALLOWED_DOMAINS.some(domain => email.endsWith(domain));
+            if (!isValidDomain) {
+                errorBox.textContent = '許可されていないドメインです (Invalid Domain)';
+                errorBox.classList.remove('hidden');
+                return;
+            }
+            
+            try {
+                const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+                await sendEmailVerification(userCredential.user);
+                await setDoc(doc(getUsersCollectionRef(), userCredential.user.uid), {
+                    role: 'customer',
+                    email: email,
+                    createdAt: Timestamp.now()
+                });
+                showMessage('確認メールを送信しました (Email Sent)', 'success');
+            } catch (error) {
+                errorBox.textContent = error.message;
+                errorBox.classList.remove('hidden');
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            renderMenuSelection();
+            if (!auth.currentUser) { resetRoleUiOnly(); }
+        });
+
+        function renderMenuSelection() {
+            const container = document.getElementById('menu-selection');
+            container.innerHTML = '';
+            STARBUCKS_MENU.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'menu-item-card p-4 rounded-lg border-2 border-gray-200 text-center hover:border-green-500';
+                card.innerHTML = `<i class="fa-solid ${item.icon} sbux-green-text text-2xl mb-2"></i><p class="text-sm font-semibold sbux-dark-text">${item.name}</p>`;
+                card.onclick = () => {
+                    selectedMenuItemId = item.id;
+                    document.querySelectorAll('.menu-item-card').forEach(c => c.classList.remove('selected'));
+                    card.classList.add('selected');
+                    document.getElementById('order-error').classList.add('hidden');
+                };
+                container.appendChild(card);
+            });
+        }
+
+        window.placeOrder = async () => {
+            if (!userId) return showMessage('Error: Not connected.', 'error');
+            // Se for o Shotaro (admin), ignora verificação de e-mail
+            if (auth.currentUser.email !== 'shotaro1@gmail.com' && !auth.currentUser.emailVerified) {
+                showMessage('メールアドレスの確認が必要です (Email not verified)', 'error');
+                return;
+            }
+            if (!selectedMenuItemId) {
+                document.getElementById('order-error').textContent = 'メニューを選択してください';
+                document.getElementById('order-error').classList.remove('hidden');
+                return;
+            }
+
+            const selectedItem = STARBUCKS_MENU.find(i => i.id === selectedMenuItemId);
+            const detailsText = document.getElementById('details-input').value.trim() || 'Standard';
+            
+            const currentOrders = await getDocs(query(getCollectionRef(), where('customerUserId', '==', userId), where('status', 'in', ['Pending', 'Claimed', 'CancellationRequested'])));
+            if (!currentOrders.empty) return showMessage('既にアクティブな注文があります', 'error');
+
+            const placeBtn = document.getElementById('place-order-btn');
+            placeBtn.disabled = true;
+            placeBtn.textContent = '送信中...';
+
+            try {
+                await setDoc(doc(getCollectionRef()), {
+                    customerUserId: userId,
+                    customerLocation: document.getElementById('location-input').value,
+                    items: [`${selectedItem.name} (${detailsText})`],
+                    status: 'Pending',
+                    driverUserId: null,
+                    timestamp: Timestamp.now(),
+                });
+                showMessage('注文完了！', 'success');
+                document.getElementById('details-input').value = '';
+                selectedMenuItemId = null;
+                document.querySelectorAll('.menu-item-card').forEach(c => c.classList.remove('selected'));
+            } catch (e) {
+                console.error("Place Order Error:", e);
+                showMessage(`Error: ${e.message}`, 'error');
+            } finally {
+                placeBtn.disabled = false;
+                placeBtn.textContent = '注文を確定する';
+            }
+        };
+
+        window.requestCancelOrder = async (orderId) => {
+            showCustomModal('キャンセルリクエスト', 'キャンセルしますか？', async () => {
+                try {
+                    await updateDoc(doc(getCollectionRef(), orderId), { status: 'CancellationRequested' });
+                    showMessage('リクエスト送信済み', 'success');
+                } catch (e) { showMessage(`Error: ${e.message}`, 'error'); }
+            });
+        };
+
+        window.approveCancel = async (orderId) => {
+            showCustomModal('キャンセル承認', '承認しますか？', async () => {
+                try {
+                    await updateDoc(doc(getCollectionRef(), orderId), { status: 'Cancelled', driverUserId: userId, cancellationApprovedBy: userId });
+                    showMessage('キャンセル承認済み', 'success');
+                } catch (e) { showMessage(`Error: ${e.message}`, 'error'); }
+            });
+        };
+
+        window.rejectCancel = async (orderId, previousStatus) => {
+            showCustomModal('キャンセル拒否', '拒否しますか？', async () => {
+                try {
+                    await updateDoc(doc(getCollectionRef(), orderId), { status: previousStatus, cancellationReason: 'Rejected by Driver' });
+                    showMessage('リクエスト拒否済み', 'success');
+                } catch (e) { showMessage(`Error: ${e.message}`, 'error'); }
+            });
+        };
+
+        window.forceCancelOrder = async (orderId) => {
+             showCustomModal('注文を却下', '強制的に却下しますか？', async () => {
+                try {
+                    await updateDoc(doc(getCollectionRef(), orderId), { status: 'Cancelled', driverUserId: userId, cancellationReason: 'Force Cancelled' });
+                    showMessage('注文却下済み', 'success');
+                } catch (e) { showMessage(`Error: ${e.message}`, 'error'); }
+            });
+        };
+
+        window.claimOrder = async (orderId) => {
+            showCustomModal('配達を受け付けますか？', '担当者になります。', async () => {
+                try {
+                    const orderRef = doc(getCollectionRef(), orderId);
+                    const orderDoc = await getDoc(orderRef);
+                    if (orderDoc.exists() && orderDoc.data().status === 'Pending') {
+                        await updateDoc(orderRef, { status: 'Claimed', driverUserId: userId });
+                        showMessage('配達を受け付けました！', 'success');
+                    } else {
+                        showMessage('エラー: 他の配達員が受け付けました', 'error');
+                    }
+                } catch (e) { showMessage(`Error: ${e.message}`, 'error'); }
+            });
+        };
+
+        window.deliverOrder = async (orderId) => {
+            showCustomModal('配達完了の確認', '商品を渡しましたか？', async () => {
+                try {
+                    await updateDoc(doc(getCollectionRef(), orderId), { status: 'Delivered' });
+                    showMessage('配達完了！', 'success');
+                } catch (e) { showMessage(`Error: ${e.message}`, 'error'); }
+            });
+        };
+
+        function requestNotificationPermission() {
+            if ("Notification" in window && Notification.permission !== "granted") {
+                Notification.requestPermission();
+            }
+        }
+
+        function sendNotification(title, body) {
+            if ("Notification" in window && Notification.permission === "granted") {
+                try { new Notification(title, { body: body }); } catch(e){}
+            }
+        }
+
+        function watchData() {
+            if (!db || !userId) return;
+            if (unsubscribe) { unsubscribe(); unsubscribe = null; }
+            
+            const q = query(getCollectionRef(), where('status', 'in', ['Pending', 'Claimed', 'CancellationRequested']));
+            
+            unsubscribe = onSnapshot(q, (snapshot) => {
+                const orders = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                
+                snapshot.docChanges().forEach((change) => {
+                    const data = change.doc.data();
+                    if (change.type === "modified" && currentRole === 'customer' && data.customerUserId === userId) {
+                        if (data.status === 'Claimed') sendNotification('配達員が見つかりました！', 'Driver found!');
+                        if (data.status === 'Delivered') sendNotification('配達完了！', 'Done!');
+                    }
+                    if (change.type === "added" && currentRole === 'driver' && data.status === 'Pending') {
+                        sendNotification('新しい注文', 'New Order!');
+                    }
+                });
+
+                if (currentRole === 'customer') {
+                    const customerOrders = orders.filter(o => o.customerUserId === userId).sort((a, b) => b.timestamp.toMillis() - a.timestamp.toMillis());
+                    renderCustomerStatus(customerOrders);
+                } else if (currentRole === 'driver') {
+                    const activeOrders = orders.filter(o => o.status !== 'Delivered' && o.status !== 'Cancelled');
+                    renderDriverList(activeOrders);
+                }
+            }, (error) => {
+                if (error.code !== 'permission-denied') {
+                    console.error("Firestore Snapshot Error:", error);
+                    showMessage('データ読み込みエラー', 'error');
+                }
+            });
+        }
+
+        function renderCustomerStatus(orders) {
+            const container = document.getElementById('status-card');
+            const activeOrder = orders.find(o => o.status !== 'Delivered' && o.status !== 'Cancelled');
+            if (!activeOrder) {
+                container.innerHTML = '<p class="text-gray-500 italic">現在、アクティブな注文はありません。</p>';
+                document.getElementById('new-order-form').classList.remove('opacity-50', 'pointer-events-none');
+                return;
+            }
+            document.getElementById('new-order-form').classList.add('opacity-50', 'pointer-events-none');
+            
+            const statusMap = {
+                'Pending': { text: '配達員待ち (Pending)', color: 'text-amber-600', icon: '⏳', showCancel: true },
+                'Claimed': { text: '配達中 (En Route)', color: 'sbux-green-text', icon: '☕️🛵', showCancel: true },
+                'CancellationRequested': { text: 'キャンセルリクエスト中', color: 'text-red-500', icon: '⚠️', showCancel: false },
+            };
+            const st = statusMap[activeOrder.status] || { text: '不明', color: 'text-gray-600', icon: '❓', showCancel: false };
+            
+            let driverInfo = activeOrder.status === 'Claimed' && activeOrder.driverUserId ? `<p class="text-xs text-gray-500 mt-2">担当配達員 ID: ${activeOrder.driverUserId}</p>` : '';
+            let cancelButton = st.showCancel ? `<button onclick="requestCancelOrder('${activeOrder.id}')" class="mt-4 px-3 py-1 text-xs text-white bg-red-500 hover:bg-red-600 rounded-lg font-bold transition">キャンセルをリクエスト</button>` : '';
+
+            container.innerHTML = `<div class="flex items-center space-x-3 mb-4 justify-center"><span class="text-3xl">${st.icon}</span><h4 class="text-xl font-bold ${st.color}">${st.text}</h4></div>
+                <div class="bg-white p-4 rounded-lg border-2 border-gray-100 text-left"><p class="font-bold sbux-green-text text-center mb-2">${activeOrder.items[0]}</p>
+                ${driverInfo}
+                <p class="text-xs text-gray-400 text-center mt-2">注文 ID: ${activeOrder.id}</p></div>
+                ${cancelButton}`;
+        }
+
+        function renderDriverList(orders) {
+            const pendingList = document.getElementById('pending-orders-list');
+            const claimedList = document.getElementById('claimed-orders-list');
+            const cancelRequestList = document.getElementById('cancel-request-list');
+
+            pendingList.innerHTML = ''; claimedList.innerHTML = ''; cancelRequestList.innerHTML = '';
+            
+            orders.filter(o => o.status === 'CancellationRequested').forEach(order => cancelRequestList.appendChild(createOrderCard(order, 'cancel_request')));
+            if (!cancelRequestList.hasChildNodes()) cancelRequestList.innerHTML = '<p class="text-gray-400 italic text-center py-4">リクエストなし</p>';
+
+            orders.filter(o => o.status === 'Pending').forEach(order => pendingList.appendChild(createOrderCard(order, 'claim_or_cancel')));
+            if (!pendingList.hasChildNodes()) pendingList.innerHTML = '<p class="text-gray-500 italic text-center py-8">注文なし</p>';
+
+            orders.filter(o => o.status === 'Claimed' && o.driverUserId === userId).forEach(order => claimedList.appendChild(createOrderCard(order, 'deliver')));
+            document.getElementById('claimed-count').textContent = claimedList.childElementCount;
+            if (!claimedList.hasChildNodes()) claimedList.innerHTML = '<p class="text-gray-500 italic text-center py-4">配達中の注文はありません。</p>';
+        }
+
+        function createOrderCard(order, type) {
+            const div = document.createElement('div');
+            let statusClass, buttonHTML = '', orderTextClass = 'text-gray-600', driverInfo = '';
+
+            switch(type) {
+                case 'claim_or_cancel':
+                    statusClass = 'order-card-pending';
+                    buttonHTML = `
+                        <div class="flex space-x-2">
+                            <button class="w-3/4 py-3 text-white rounded-lg font-bold shadow bg-amber-500 hover:bg-amber-600 transition transform active:scale-95" onclick="claimOrder('${order.id}')">配達を受け付ける</button>
+                            <button class="w-1/4 py-3 text-white rounded-lg font-bold shadow bg-red-600 hover:bg-red-700 transition" onclick="forceCancelOrder('${order.id}')">却下</button>
+                        </div>`;
+                    break;
+                case 'deliver':
+                    statusClass = 'order-card-claimed';
+                    buttonHTML = `<button class="w-full py-3 text-white rounded-lg font-bold shadow sbux-green-bg hover:bg-green-700 transition transform active:scale-95" onclick="deliverOrder('${order.id}')">配達完了</button>`;
+                    driverInfo = `<p class="text-xs text-gray-500 mt-2 mb-2">あなたの配達</p>`;
+                    break;
+                case 'cancel_request':
+                    statusClass = 'order-card-cancel-requested';
+                    orderTextClass = 'text-red-700 font-bold';
+                    buttonHTML = `
+                        <div class="flex space-x-2">
+                            <button class="w-1/2 py-2 text-sm text-white bg-red-600 hover:bg-red-700 rounded-lg font-bold transition" onclick="approveCancel('${order.id}')">承認</button>
+                            <button class="w-1/2 py-2 text-sm text-gray-800 bg-gray-200 hover:bg-gray-300 rounded-lg font-bold transition" onclick="rejectCancel('${order.id}', '${order.status === 'CancellationRequested' ? (order.driverUserId ? 'Claimed' : 'Pending') : order.status}')">拒否</button>
+                        </div>
+                    `;
+                    break;
+            }
+
+            div.className = `p-5 rounded-xl shadow-lg bg-white mb-4 ${statusClass}`;
+            div.innerHTML = `
+                <div class="flex justify-between mb-2">
+                    <h4 class="font-bold text-gray-800">${order.customerLocation}</h4>
+                    <span class="text-xs text-gray-400">${new Date(order.timestamp.toDate()).toLocaleTimeString('ja-JP', {hour: '2-digit', minute:'2-digit'})}</span>
+                </div>
+                <p class="text-sm text-gray-600 mb-2 font-medium">注文者 ID: ${order.customerUserId}</p>
+                ${driverInfo}
+                <p class="text-sm ${orderTextClass} mb-4 font-bold border-b pb-2">${order.items[0]}</p>
+                ${buttonHTML}`;
+            return div;
+        }
+
+        function showMessage(text, type) {
+            const box = document.getElementById('message-box');
+            box.textContent = text;
+            box.className = `p-4 rounded-lg mb-6 text-center text-sm font-medium ${type === 'error' ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'}`;
+            box.classList.remove('hidden');
+            setTimeout(() => box.classList.add('hidden'), 5000);
+        }
+
+        function showCustomModal(title, body, onConfirm) {
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-body').textContent = body;
+            const modal = document.getElementById('custom-modal');
+            modal.classList.remove('hidden', 'items-center', 'justify-center');
+            modal.classList.add('flex', 'opacity-0');
+            setTimeout(() => { modal.classList.remove('opacity-0'); document.getElementById('modal-content-container').classList.remove('scale-95', 'opacity-0'); }, 10);
+            document.getElementById('modal-confirm-btn').onclick = () => { onConfirm(); hideCustomModal(); };
+            document.getElementById('modal-cancel-btn').onclick = hideCustomModal;
+        }
+
+        function hideCustomModal() {
+            const modal = document.getElementById('custom-modal');
+            modal.classList.add('opacity-0');
+            document.getElementById('modal-content-container').classList.add('scale-95', 'opacity-0');
+            setTimeout(() => modal.classList.add('hidden'), 300);
+        }
+    </script>
+</body>
+</html>
